@@ -168,6 +168,8 @@ export const maplibreTimeSliderPlugin: GeoLibrePlugin = {
   // mosaic sources render through maplibre-gl-raster, whose tile protocol only
   // registers with MapLibre, so those source types stay blank on Mapbox while
   // XYZ, WMS and GeoJSON sources animate as usual.
+  // The Cesium control host also mounts the dock and applies time bindings to
+  // the globe clock for CZML playback.
 
   // The dock's `collapsed` flag round-trips through getProjectState /
   // configToOptions, so the restored config decides whether it opens. Without
@@ -308,6 +310,7 @@ export function configToOptions(config: TimeSliderConfig): TimeSliderOptions {
     // irregular date list back into a continuous range, so the slider stepped
     // over dates that have no data.
     dates: config.dates,
+    preserveExactDates: config.preserveExactDates,
     interval: config.interval,
     granularity: config.granularity,
     granularities: config.granularities,
@@ -363,6 +366,7 @@ function normalizeConfig(state: unknown): TimeSliderConfig | null {
     (candidate.dates !== undefined &&
       (!Array.isArray(candidate.dates) ||
         (candidate.dates as unknown[]).some((date) => typeof date !== "string"))) ||
+    (candidate.preserveExactDates !== undefined && typeof candidate.preserveExactDates !== "boolean") ||
     // Display-only, but it is rendered into the dock's Dates box, so hold it to
     // the same http(s)-only rule as the source URLs.
     (candidate.datesUrl !== undefined &&

@@ -1,0 +1,224 @@
+diff --git a/node_modules/maplibre-gl-time-slider/dist/TimeSliderControl-7aYqYB0O.cjs b/node_modules/maplibre-gl-time-slider/dist/TimeSliderControl-7aYqYB0O.cjs
+index 207ee4d..19e0c26 100644
+--- a/node_modules/maplibre-gl-time-slider/dist/TimeSliderControl-7aYqYB0O.cjs
++++ b/node_modules/maplibre-gl-time-slider/dist/TimeSliderControl-7aYqYB0O.cjs
+@@ -3766,9 +3766,9 @@ function createDockView(controller, options = {}) {
+ * @param end - Requested range end; `null`/`undefined` leaves it open
+ * @returns The range fields to write into state
+ */
+-function resolveRange(allDates, granularity, start, end) {
++function resolveRange(allDates, granularity, start, end, preserveExactDates) {
+ 	if (allDates && allDates.length > 0) {
+-		const dates = clipDates(collapseByUnit(allDates, granularity), start, end ?? void 0);
++		const dates = clipDates(preserveExactDates ? allDates : collapseByUnit(allDates, granularity), start, end ?? void 0);
+ 		return {
+ 			dates,
+ 			startDate: new Date(dates[0].getTime()),
+@@ -3792,8 +3792,9 @@ function resolveRange(allDates, granularity, start, end) {
+ * @param granularity - The active granularity
+ * @returns The canonical list, or undefined when nothing usable remains
+ */
+-function ingestDates(dates, granularity) {
+-	const list = collapseByUnit(normalizeDates(dates), granularity);
++function ingestDates(dates, granularity, preserveExactDates) {
++	const normalized = normalizeDates(dates);
++	const list = preserveExactDates ? normalized : collapseByUnit(normalized, granularity);
+ 	return list.length > 0 ? list : void 0;
+ }
+ /**
+@@ -3829,6 +3830,7 @@ var TimeSliderControl = class {
+ 	/** The full ordinal date list as supplied, before start/end clipping. Kept so
+ 	* a later range change re-clips the original rather than eroding the list. */
+ 	_allDates;
++	_preserveExactDates;
+ 	/** URL the current date list was loaded from, when it came from one. Kept for
+ 	* display and serialization; the resolved dates are what actually drive the
+ 	* timeline, so a restored config never has to refetch. */
+@@ -3851,10 +3853,11 @@ var TimeSliderControl = class {
+ 	*/
+ 	constructor(options) {
+ 		const granularity = options.granularity ?? "day";
+-		const dates = options.dates ? ingestDates(options.dates, granularity) : void 0;
++		this._preserveExactDates = options.preserveExactDates === true;
++		const dates = options.dates ? ingestDates(options.dates, granularity, this._preserveExactDates) : void 0;
+ 		if (!dates?.length && options.startDate == null) throw new TypeError("TimeSliderControl requires either `startDate` or a non-empty `dates` list.");
+ 		this._allDates = dates;
+-		const range = resolveRange(this._allDates, granularity, options.startDate == null ? void 0 : toDate(options.startDate), options.endDate == null ? null : toDate(options.endDate));
++		const range = resolveRange(this._allDates, granularity, options.startDate == null ? void 0 : toDate(options.startDate), options.endDate == null ? null : toDate(options.endDate), this._preserveExactDates);
+ 		const interval = Math.max(1, Math.floor(options.interval ?? 1));
+ 		const initial = options.initialDate ? toDate(options.initialDate) : range.startDate;
+ 		this._state = {
+@@ -4327,7 +4330,7 @@ var TimeSliderControl = class {
+ 		const prev = s.currentDate.getTime();
+ 		s.granularity = granularity;
+ 		s.interval = 1;
+-		Object.assign(s, resolveRange(this._allDates, granularity, s.startDate, s.endDateAuto ? null : s.endDate));
++		Object.assign(s, resolveRange(this._allDates, granularity, s.startDate, s.endDateAuto ? null : s.endDate, this._preserveExactDates));
+ 		this._rebuildScale();
+ 		s.currentDate = this._scale.snap(s.currentDate);
+ 		this._view?.syncGranularity();
+@@ -4373,7 +4376,7 @@ var TimeSliderControl = class {
+ 	setRange(start, end, interval, granularity) {
+ 		const s = this._state;
+ 		const prev = s.currentDate.getTime();
+-		Object.assign(s, resolveRange(this._allDates, granularity ?? s.granularity, toDate(start), end == null ? null : toDate(end)));
++		Object.assign(s, resolveRange(this._allDates, granularity ?? s.granularity, toDate(start), end == null ? null : toDate(end), this._preserveExactDates));
+ 		if (interval != null) s.interval = Math.max(1, Math.floor(interval));
+ 		if (granularity != null) s.granularity = granularity;
+ 		this._rebuildScale();
+@@ -4407,9 +4410,9 @@ var TimeSliderControl = class {
+ 	setDates(dates) {
+ 		const s = this._state;
+ 		const prev = s.currentDate.getTime();
+-		this._allDates = dates ? ingestDates(dates, s.granularity) : void 0;
++		this._allDates = dates ? ingestDates(dates, s.granularity, this._preserveExactDates) : void 0;
+ 		this._datesUrl = void 0;
+-		Object.assign(s, this._allDates ? resolveRange(this._allDates, s.granularity) : resolveRange(void 0, s.granularity, s.startDate, s.endDateAuto ? null : s.endDate));
++		Object.assign(s, this._allDates ? resolveRange(this._allDates, s.granularity, void 0, void 0, this._preserveExactDates) : resolveRange(void 0, s.granularity, s.startDate, s.endDateAuto ? null : s.endDate));
+ 		this._rebuildScale();
+ 		s.currentDate = this._scale.snap(s.currentDate);
+ 		this._view?.syncRange();
+@@ -4551,6 +4554,7 @@ var TimeSliderControl = class {
+ 			startDate: s.startDate.toISOString(),
+ 			...s.endDateAuto ? {} : { endDate: s.endDate.toISOString() },
+ 			...this._allDates ? { dates: this._allDates.map((d) => d.toISOString()) } : {},
++			...this._preserveExactDates ? { preserveExactDates: true } : {},
+ 			...this._datesUrl ? { datesUrl: this._datesUrl } : {},
+ 			interval: s.interval,
+ 			granularity: s.granularity,
+@@ -4577,9 +4581,10 @@ var TimeSliderControl = class {
+ 		for (const adapter of [...this._adapters]) adapter.remove();
+ 		this._adapters = [];
+ 		const s = this._state;
+-		this._allDates = config.dates ? ingestDates(config.dates, config.granularity) : void 0;
++		this._preserveExactDates = config.preserveExactDates === true;
++		this._allDates = config.dates ? ingestDates(config.dates, config.granularity, this._preserveExactDates) : void 0;
+ 		this._datesUrl = this._allDates ? config.datesUrl : void 0;
+-		Object.assign(s, resolveRange(this._allDates, config.granularity, toDate(config.startDate), config.endDate == null ? null : toDate(config.endDate)));
++		Object.assign(s, resolveRange(this._allDates, config.granularity, toDate(config.startDate), config.endDate == null ? null : toDate(config.endDate), this._preserveExactDates));
+ 		s.interval = Math.max(1, Math.floor(config.interval));
+ 		s.granularity = config.granularity;
+ 		this._rebuildScale();
+diff --git a/node_modules/maplibre-gl-time-slider/dist/TimeSliderControl-De_H5WTX.js b/node_modules/maplibre-gl-time-slider/dist/TimeSliderControl-De_H5WTX.js
+index 070745e..1150aa5 100644
+--- a/node_modules/maplibre-gl-time-slider/dist/TimeSliderControl-De_H5WTX.js
++++ b/node_modules/maplibre-gl-time-slider/dist/TimeSliderControl-De_H5WTX.js
+@@ -3766,9 +3766,9 @@ function createDockView(controller, options = {}) {
+ * @param end - Requested range end; `null`/`undefined` leaves it open
+ * @returns The range fields to write into state
+ */
+-function resolveRange(allDates, granularity, start, end) {
++function resolveRange(allDates, granularity, start, end, preserveExactDates) {
+ 	if (allDates && allDates.length > 0) {
+-		const dates = clipDates(collapseByUnit(allDates, granularity), start, end ?? void 0);
++		const dates = clipDates(preserveExactDates ? allDates : collapseByUnit(allDates, granularity), start, end ?? void 0);
+ 		return {
+ 			dates,
+ 			startDate: new Date(dates[0].getTime()),
+@@ -3792,8 +3792,9 @@ function resolveRange(allDates, granularity, start, end) {
+ * @param granularity - The active granularity
+ * @returns The canonical list, or undefined when nothing usable remains
+ */
+-function ingestDates(dates, granularity) {
+-	const list = collapseByUnit(normalizeDates(dates), granularity);
++function ingestDates(dates, granularity, preserveExactDates) {
++	const normalized = normalizeDates(dates);
++	const list = preserveExactDates ? normalized : collapseByUnit(normalized, granularity);
+ 	return list.length > 0 ? list : void 0;
+ }
+ /**
+@@ -3829,6 +3830,7 @@ var TimeSliderControl = class {
+ 	/** The full ordinal date list as supplied, before start/end clipping. Kept so
+ 	* a later range change re-clips the original rather than eroding the list. */
+ 	_allDates;
++	_preserveExactDates;
+ 	/** URL the current date list was loaded from, when it came from one. Kept for
+ 	* display and serialization; the resolved dates are what actually drive the
+ 	* timeline, so a restored config never has to refetch. */
+@@ -3851,10 +3853,11 @@ var TimeSliderControl = class {
+ 	*/
+ 	constructor(options) {
+ 		const granularity = options.granularity ?? "day";
+-		const dates = options.dates ? ingestDates(options.dates, granularity) : void 0;
++		this._preserveExactDates = options.preserveExactDates === true;
++		const dates = options.dates ? ingestDates(options.dates, granularity, this._preserveExactDates) : void 0;
+ 		if (!dates?.length && options.startDate == null) throw new TypeError("TimeSliderControl requires either `startDate` or a non-empty `dates` list.");
+ 		this._allDates = dates;
+-		const range = resolveRange(this._allDates, granularity, options.startDate == null ? void 0 : toDate(options.startDate), options.endDate == null ? null : toDate(options.endDate));
++		const range = resolveRange(this._allDates, granularity, options.startDate == null ? void 0 : toDate(options.startDate), options.endDate == null ? null : toDate(options.endDate), this._preserveExactDates);
+ 		const interval = Math.max(1, Math.floor(options.interval ?? 1));
+ 		const initial = options.initialDate ? toDate(options.initialDate) : range.startDate;
+ 		this._state = {
+@@ -4327,7 +4330,7 @@ var TimeSliderControl = class {
+ 		const prev = s.currentDate.getTime();
+ 		s.granularity = granularity;
+ 		s.interval = 1;
+-		Object.assign(s, resolveRange(this._allDates, granularity, s.startDate, s.endDateAuto ? null : s.endDate));
++		Object.assign(s, resolveRange(this._allDates, granularity, s.startDate, s.endDateAuto ? null : s.endDate, this._preserveExactDates));
+ 		this._rebuildScale();
+ 		s.currentDate = this._scale.snap(s.currentDate);
+ 		this._view?.syncGranularity();
+@@ -4373,7 +4376,7 @@ var TimeSliderControl = class {
+ 	setRange(start, end, interval, granularity) {
+ 		const s = this._state;
+ 		const prev = s.currentDate.getTime();
+-		Object.assign(s, resolveRange(this._allDates, granularity ?? s.granularity, toDate(start), end == null ? null : toDate(end)));
++		Object.assign(s, resolveRange(this._allDates, granularity ?? s.granularity, toDate(start), end == null ? null : toDate(end), this._preserveExactDates));
+ 		if (interval != null) s.interval = Math.max(1, Math.floor(interval));
+ 		if (granularity != null) s.granularity = granularity;
+ 		this._rebuildScale();
+@@ -4407,9 +4410,9 @@ var TimeSliderControl = class {
+ 	setDates(dates) {
+ 		const s = this._state;
+ 		const prev = s.currentDate.getTime();
+-		this._allDates = dates ? ingestDates(dates, s.granularity) : void 0;
++		this._allDates = dates ? ingestDates(dates, s.granularity, this._preserveExactDates) : void 0;
+ 		this._datesUrl = void 0;
+-		Object.assign(s, this._allDates ? resolveRange(this._allDates, s.granularity) : resolveRange(void 0, s.granularity, s.startDate, s.endDateAuto ? null : s.endDate));
++		Object.assign(s, this._allDates ? resolveRange(this._allDates, s.granularity, void 0, void 0, this._preserveExactDates) : resolveRange(void 0, s.granularity, s.startDate, s.endDateAuto ? null : s.endDate));
+ 		this._rebuildScale();
+ 		s.currentDate = this._scale.snap(s.currentDate);
+ 		this._view?.syncRange();
+@@ -4551,6 +4554,7 @@ var TimeSliderControl = class {
+ 			startDate: s.startDate.toISOString(),
+ 			...s.endDateAuto ? {} : { endDate: s.endDate.toISOString() },
+ 			...this._allDates ? { dates: this._allDates.map((d) => d.toISOString()) } : {},
++			...this._preserveExactDates ? { preserveExactDates: true } : {},
+ 			...this._datesUrl ? { datesUrl: this._datesUrl } : {},
+ 			interval: s.interval,
+ 			granularity: s.granularity,
+@@ -4577,9 +4581,10 @@ var TimeSliderControl = class {
+ 		for (const adapter of [...this._adapters]) adapter.remove();
+ 		this._adapters = [];
+ 		const s = this._state;
+-		this._allDates = config.dates ? ingestDates(config.dates, config.granularity) : void 0;
++		this._preserveExactDates = config.preserveExactDates === true;
++		this._allDates = config.dates ? ingestDates(config.dates, config.granularity, this._preserveExactDates) : void 0;
+ 		this._datesUrl = this._allDates ? config.datesUrl : void 0;
+-		Object.assign(s, resolveRange(this._allDates, config.granularity, toDate(config.startDate), config.endDate == null ? null : toDate(config.endDate)));
++		Object.assign(s, resolveRange(this._allDates, config.granularity, toDate(config.startDate), config.endDate == null ? null : toDate(config.endDate), this._preserveExactDates));
+ 		s.interval = Math.max(1, Math.floor(config.interval));
+ 		s.granularity = config.granularity;
+ 		this._rebuildScale();
+diff --git a/node_modules/maplibre-gl-time-slider/dist/types/lib/core/types.d.ts b/node_modules/maplibre-gl-time-slider/dist/types/lib/core/types.d.ts
+index 2836d9e..ad9dbf5 100644
+--- a/node_modules/maplibre-gl-time-slider/dist/types/lib/core/types.d.ts
++++ b/node_modules/maplibre-gl-time-slider/dist/types/lib/core/types.d.ts
+@@ -350,6 +350,8 @@ export interface TimeSliderOptions {
+      * ```
+      */
+     dates?: Array<Date | string | number>;
++    /** Keep each distinct timestamp when using an explicit date list. */
++    preserveExactDates?: boolean;
+     /**
+      * Number of {@link granularity} units between consecutive steps.
+      * @default 1
+@@ -503,6 +505,8 @@ export interface TimeSliderConfig {
+      * for a continuous timeline.
+      */
+     dates?: string[];
++    /** Keep each distinct timestamp when using an explicit date list. */
++    preserveExactDates?: boolean;
+     /**
+      * URL the {@link dates} were loaded from, when they came from one. Kept for
+      * display; the resolved dates above are what drive the timeline, so restoring

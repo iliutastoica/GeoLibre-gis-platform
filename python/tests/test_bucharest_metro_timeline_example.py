@@ -37,5 +37,9 @@ def test_synthetic_timeline_bounds_samples_and_uses_cesium(monkeypatch):
     plugin = "maplibre-gl-time-slider"
     assert plugin in result["plugins"]["activePluginIds"]
     slider = result["plugins"]["settings"][plugin]
+    assert slider["preserveExactDates"] is True
+    assert slider["dateFormat"] == "HH:mm:ss"
+    second_frame = datetime.fromisoformat(slider["dates"][1])
+    assert (second_frame - datetime.fromisoformat(start)).total_seconds() == 15
     assert slider["dates"][0] == start
     assert slider["dates"][-1] == end

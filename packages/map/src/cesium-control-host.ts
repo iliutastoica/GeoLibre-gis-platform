@@ -272,6 +272,13 @@ class CesiumMapFacade extends maplibregl.Evented {
     return this.getContainer();
   }
 
+  /** Resize the globe when a map control opens or closes its dock. */
+  resize() {
+    this.viewer.resize();
+    this.viewer.scene.requestRender();
+    return this;
+  }
+
   loaded() {
     return true;
   }

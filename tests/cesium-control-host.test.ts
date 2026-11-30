@@ -118,6 +118,26 @@ describe("CesiumControlHost", () => {
     } as never);
   });
 
+  it("resizes and redraws the globe when a control changes its dock size", () => {
+    const calls: string[] = [];
+    const globe = {
+      ...viewer,
+      resize: () => calls.push("resize"),
+      scene: { ...viewer.scene, requestRender: () => calls.push("render") },
+    };
+    const host = new CesiumControlHost(globe as never, parent);
+    const control = {
+      onAdd: (map: MapLibreMap) => {
+        map.resize();
+        return doc.createElement("div");
+      },
+      onRemove: () => {},
+    };
+    assert.equal(host.addControl(control, "bottom-left"), true);
+    assert.deepEqual(calls, ["resize", "render"]);
+    host.destroy();
+  });
+
   it("moves a control without remounting its widget and rejects invalid corners", () => {
     const host = new CesiumControlHost(viewer as never, parent);
     const element = doc.createElement("button");
