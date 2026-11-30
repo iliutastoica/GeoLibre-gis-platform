@@ -1,5 +1,11 @@
 # GeoLibre
 
+This fork includes a Bucharest Metro example on the [Bucharest branch](https://github.com/iliutastoica/GeoLibre-gis-platform/tree/feature/bucharest-metro-3d). It turns a local TPBI transit feed into a MapLibre route map and a Cesium train simulation.
+
+[![Bucharest Metro routes in GeoLibre](docs/examples/bucharest-metro/route-map.jpg)](docs/examples/bucharest-metro/README.md)
+
+[View both examples, screenshots, and setup commands](docs/examples/bucharest-metro/README.md). For GeoLibre releases and general support, see [the upstream project](https://github.com/opengeos/GeoLibre).
+
 [![Launch GeoLibre Web](https://img.shields.io/badge/Launch-GeoLibre%20Web-green.svg)](https://web.geolibre.app/)
 [![GeoLibre shared project](https://img.shields.io/badge/GeoLibre-share-green.svg)](https://share.geolibre.app)
 [![GeoLibre plugins](https://img.shields.io/badge/GeoLibre-plugins-green.svg)](https://plugins.geolibre.app)
