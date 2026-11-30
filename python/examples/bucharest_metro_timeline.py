@@ -138,6 +138,8 @@ def build_timeline(routes, route_shapes, stations):
             "endDate": dates[-1],
             "currentDate": dates[0],
             "dates": dates,
+            "preserveExactDates": True,
+            "dateFormat": "HH:mm:ss",
             "granularity": "hour",
             "granularities": ["hour"],
             "sources": [],

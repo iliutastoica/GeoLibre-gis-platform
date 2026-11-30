@@ -22,4 +22,4 @@ Data attribution: ADTPBI, FlashWeb IT, and Metrorex SA. This example distributes
 python python/examples/bucharest_metro_timeline.py /path/to/BUCHAREST-REGION.zip
 ```
 
-Open `bucharest-metro-timeline.geolibre.json` in GeoLibre. The project opens in Cesium and contains an inline CZML layer. Use the Time Slider to scrub or play the simulation. Each route shape has a fictional departure, and trains follow it at an illustrative constant speed. The markers are for a data-visualization demo, with no operating timetable, vehicle identifiers, or live positions.
+Open `bucharest-metro-timeline.geolibre.json` in a build of this fork. The project uses Cesium with an inline CZML layer. The patched Time Slider keeps each 15-second playback step and shows seconds in the time display. The standard hosted viewer still groups timestamps by hour. Each route shape has a fictional departure, and trains follow it at an illustrative constant speed. The markers are for a data-visualization demo, with no operating timetable, vehicle identifiers, or live positions.

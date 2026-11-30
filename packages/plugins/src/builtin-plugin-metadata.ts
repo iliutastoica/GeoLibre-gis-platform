@@ -578,7 +578,7 @@ export const BUILT_IN_PLUGIN_METADATA = [
     id: TIME_SLIDER_PLUGIN_ID,
     name: "Time Slider",
     version: "1.0.3",
-    engines: ["maplibre", "mapbox"],
+    engines: ["maplibre", "mapbox", "cesium"],
     restoresPanelCollapseState: true,
     hooks: ["getProjectState", "applyProjectState"],
     category: "tools",
