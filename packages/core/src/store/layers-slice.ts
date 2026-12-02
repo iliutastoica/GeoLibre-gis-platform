@@ -43,9 +43,11 @@ import {
   type LayerQuickFilter,
   type LayerStyle,
   type LevelFilterMode,
+  type LayerDerivation,
   type LayerVirtualField,
 } from "../types";
 import { featureCollectionToGeoArrow, type GeoArrowBatch } from "../geoarrow";
+import { registerVectorDataset } from "../vector-dataset-store";
 import { sameLevelLink, selectLevel } from "../level-filter";
 import { resolveLayerTileAddress } from "../tile-address";
 import { hasSimpleStyleProperties } from "../vector-color";
@@ -216,7 +218,12 @@ export interface LayersSlice {
     geojson: FeatureCollection,
     sourcePath?: string,
     beforeLayerId?: string | null,
-    extra?: { geoarrow?: GeoArrowBatch; metadata?: Record<string, unknown> },
+    extra?: {
+      geoarrow?: GeoArrowBatch;
+      datasetId?: string;
+      metadata?: Record<string, unknown>;
+      derivation?: LayerDerivation;
+    },
   ) => string;
   /**
    * Add a georeferenced image overlay (a MapLibre `image` source rendered as a
@@ -345,6 +352,8 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
           s.ui.selectByLocationLayerId === id ? null : s.ui.selectByLocationLayerId,
         loadEditorFeaturesLayerId:
           s.ui.loadEditorFeaturesLayerId === id ? null : s.ui.loadEditorFeaturesLayerId,
+        perFeatureExportLayerId:
+          s.ui.perFeatureExportLayerId === id ? null : s.ui.perFeatureExportLayerId,
       },
       isDirty: true,
     })),
@@ -356,8 +365,8 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
         const merged = { ...l, ...patch };
         assertImportedDocumentCopiesAvailable([merged], s.nativeDocumentCopyError);
         const updated = rebaseImportedDocumentLayer(merged, s.nativeDocumentCopyRoot);
-        // If a patch explicitly replaces geojson but does not explicitly supply geoarrow,
-        // clear the existing GeoArrow batch to avoid retaining stale geometry.
+        // If a patch explicitly replaces geojson without supplying a replacement
+        // binary batch or dataset handle, clear both to avoid stale geometry.
         if (patch.geojson !== undefined && !("geoarrow" in patch)) {
           delete updated.geoarrow;
         } else if ("geoarrow" in patch) {
@@ -365,6 +374,15 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
             delete updated.geoarrow;
           } else {
             updated.geoarrow = patch.geoarrow;
+          }
+        }
+        if (patch.geojson !== undefined && !("datasetId" in patch)) {
+          delete updated.datasetId;
+        } else if ("datasetId" in patch) {
+          if (patch.datasetId === null || patch.datasetId === undefined) {
+            delete updated.datasetId;
+          } else {
+            updated.datasetId = patch.datasetId;
           }
         }
         return updated;
@@ -610,12 +628,18 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
 
   addGeoJsonLayer: (name, geojson, sourcePath, beforeLayerId = null, extra) => {
     const id = uuidv4();
-    // GeoJSON remains authoritative for editing. The optional batch adds
-    // coordinate storage; it does not reduce the memory held by this layer.
-    let geoarrow = extra?.geoarrow;
-    if (!geoarrow && shouldUseTiledRendering(geojson)) {
+    // Large layers automatically pack into a columnar GeoArrowBatch held in the
+    // out-of-store registry so Zustand and undo snapshots hold only a lightweight
+    // `datasetId` handle. Callers that explicitly pass `extra.geoarrow` keep it
+    // inline for backward compatibility.
+    const geoarrow = extra?.geoarrow;
+    let datasetId = extra?.datasetId;
+    if (!geoarrow && !datasetId && shouldUseTiledRendering(geojson)) {
       try {
-        geoarrow = featureCollectionToGeoArrow(geojson) ?? undefined;
+        const batch = featureCollectionToGeoArrow(geojson, { columnar: true });
+        if (batch) {
+          datasetId = registerVectorDataset(batch);
+        }
       } catch (err) {
         console.warn("[GeoLibre] GeoArrow batch conversion failed; falling back to GeoJSON", err);
       }
@@ -639,6 +663,8 @@ export const createLayersSlice: SliceCreator<LayersSlice> = (set, get) => ({
       metadata: { ...extra?.metadata },
       geojson,
       ...(geoarrow ? { geoarrow } : {}),
+      ...(datasetId ? { datasetId } : {}),
+      ...(extra?.derivation ? { derivation: extra.derivation } : {}),
       sourcePath,
     };
     get().addLayer(layer, beforeLayerId);

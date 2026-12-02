@@ -46,6 +46,7 @@ file contents do not change.
 | `processingHistory` | array | Optional record of processing tool runs (Processing History)                                                 |
 | `obia`            | object  | Optional Object-Based Analysis workbench state: settings, classes, and run provenance (see [Object-Based Analysis](user-guide/obia.md#saving-and-provenance)); omitted until the workbench is used |
 | `widgets`         | array   | Optional Dashboard panel chart widgets (see below); omitted when there are none                              |
+| `appParameters`   | array   | Optional project-level reactive controls (`number`, `select`, `boolean`, `date-range`, `aoi`) driving derived layers in both authoring and `layout=viewer` modes; omitted when empty |
 | `dashboardColumns`| number  | Optional Dashboard widget-grid column count (1-6, default 2); omitted when default                          |
 | `mapLayout`       | object  | Optional multi-map grid (`rows`, `cols`, `syncView`); omitted for a single map                               |
 | `secondaryMapViews` | array | Optional panes past the primary one, each with its own camera and layer visibility; omitted for a single map |
@@ -455,11 +456,27 @@ opened. For that class of layer the flag hides the copy in the file, not the
 data itself.
 
 `capabilities` describes the layer, and the app enforces it in the UI; it is not
-an access-control mechanism. The PostGIS sidecar refuses writes that contradict
-the capabilities the client sends with a save, which keeps an in-app edit from
-contradicting the layer's own configuration, but the sidecar has no independent
-record of a table's capabilities and cannot tell one caller from another. Use
-database grants for restrictions that must hold against an untrusted client.
+an access-control mechanism on its own. For PostGIS tables served through the
+sidecar, `capabilities.view` can reference a server-stored **saved view
+definition** (see [Server API: Saved view definitions](server-api.md#saved-view-definitions-sidecar-postgis)).
+When loaded through a saved view, the sidecar enforces the view's attribute
+predicate, spatial filter, field allowlist, own-features-only rule, caller
+authorization (`allowed_roles` / `allowed_users`), and capability limits on both
+reads and writes, and returns non-authoritative display metadata in
+`layer.savedView` (`name`, `label`, `filterSummary`, `ownFeaturesOnly`,
+`fields`, `capabilities`, `enforcedServerSide: true`) so the UI can describe the
+active restriction honestly. Editing `layer.savedView` or widening
+`layer.capabilities` in the project file never widens enforcement for that saved
+view, and `savedView` is stripped from client-resident layers (local files,
+embedded GeoJSON, COG, PMTiles, Martin vector tiles) where a runtime view
+predicate cannot be enforced. Because `capabilities.view` is supplied in the
+request, preventing a recipient from removing the view or switching to a broader
+view on the same table requires server-side enforcement: enable
+`require_view` / `require_view_for_tables` (or `GEOLIBRE_POSTGIS_REQUIRE_VIEW=1`),
+restrict broader views with `allowed_roles` / `allowed_users` alongside caller
+authentication, and use database roles/grants whenever a user holds a direct
+libpq DSN (the sidecar accepts the connection string from the client and holds
+no database credentials of its own).
 
 For WFS GetFeature and GeoJSON URL layers, `metadata.refresh` can persist an
 optional auto-refresh interval. `intervalMs` can be any positive interval in
@@ -478,7 +495,14 @@ Manual refresh uses the same saved source URL without requiring this metadata.
 Reloadable layers also persist a top-level `connection` record, which is the
 primary source of truth for the refresh cadence and carries the durable
 synchronization status shown in the Layers panel. `metadata.refresh` is kept as
-a legacy fallback for projects saved before `connection` existed:
+a legacy fallback for projects saved before `connection` existed.
+
+Reactive derived layers may also persist a `derivation` record (`vector-tool`,
+`sql-query`, or `model-graph`, with optional `autoUpdate`). `vector-tool` and
+`model-graph` derivations use `parameterBindings` to bind tool inputs to
+`appParameters` controls, while `sql-query` derivations interpolate `{{id}}`
+placeholders directly in `sql` (with optional `parameterIds` for dependency
+tracking):
 
 ```json
 {

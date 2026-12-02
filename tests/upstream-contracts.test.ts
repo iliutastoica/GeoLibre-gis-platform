@@ -501,6 +501,20 @@ describe("maplibre-gl-raster", () => {
   });
 });
 
+describe("maplibre-gl-geo-editor", () => {
+  // The package imports MapLibre and its CSS at load, so this reads the published text.
+  it("still registers the delete_ring edit mode GeoLibre enables", () => {
+    assert.ok(
+      /case\s*"delete_ring"/.test(readPublishedText("maplibre-gl-geo-editor")),
+      contractMessage(
+        "maplibre-gl-geo-editor",
+        "`maplibre-gl-geo-editor` — edit mode names",
+        "the published bundle no longer handles the `delete_ring` edit mode",
+      ),
+    );
+  });
+});
+
 describe("@geoman-io/maplibre-geoman-free", () => {
   const section =
     "`@geoman-io/maplibre-geoman-free` (`packages/plugins/package.json`) — change-mode and shape-marker internals";
@@ -958,6 +972,49 @@ describe("geotiff", () => {
       contractMessage("geotiff", section, detail, "packages/processing");
     assert.ok(fields instanceof Map, message("fileDirectory.actualizedFields is no longer a Map"));
     assert.ok(fields.has(339), message("SampleFormat is no longer stored under tag 339"));
+  });
+});
+
+describe("maplibre-gl-splat and maplibre-three-plugin", () => {
+  const splatSection = "`maplibre-gl-splat` (`packages/plugins/package.json`)";
+  const maplibreSection = "`maplibre-gl`";
+
+  it("maplibre-three-plugin still reads map.painter.transform (shimmed in map-transform-compat)", () => {
+    const text = readPublishedText("@dvt3d/maplibre-three-plugin", { dir: "dist" });
+    assert.match(
+      text,
+      /\.painter\.transform\.fov/,
+      contractMessage(
+        "@dvt3d/maplibre-three-plugin",
+        maplibreSection,
+        "MapScene no longer reads `map.painter.transform.fov`; check if the painter.transform shim can be dropped",
+      ),
+    );
+  });
+
+  it("maplibre-gl-splat keeps the sample dropdown and placement input DOM hooks", () => {
+    const text = readPublishedText("maplibre-gl-splat", { dir: "dist" });
+    const message = (detail: string) => contractMessage("maplibre-gl-splat", splatSection, detail);
+    assert.ok(
+      hasClassToken(text, "splat-sample-option"),
+      message("sample dropdown options no longer carry `.splat-sample-option`"),
+    );
+    assert.match(
+      text,
+      /option\.title\s*=\s*sample\.url/,
+      message("sample dropdown options no longer store `sample.url` in `option.title`"),
+    );
+    for (const label of ["Lng", "Lat", "Alt", "X", "Y", "Z", "Scale"]) {
+      assert.ok(
+        text.includes(`"${label}"`),
+        message(`placement form no longer renders the "${label}" input label/placeholder`),
+      );
+    }
+    assert.match(
+      text,
+      /addEventListener\("input"/,
+      message("placement inputs no longer listen for `input` events"),
+    );
   });
 });
 

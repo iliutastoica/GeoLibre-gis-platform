@@ -99,7 +99,7 @@ fail again with "Unsupported data format/bitsPerSample";
 
 ### `maplibre-gl`
 
-MapLibre is pinned to an exact version (6.19.0, style spec 26.9.0, both also
+MapLibre is pinned to an exact version (6.20.0, style spec 26.11.0, both also
 in the root `overrides`). Dependabot does not move the overrides, so a bump PR
 that leaves them behind nests a second `maplibre-gl` and fails the build with
 `... is not assignable to parameter of type 'IControl'`; move all of them
@@ -113,8 +113,12 @@ together.
   engine:
   - `map-transform-compat.ts` gives `@deck.gl/mapbox` a `map.transform` that
     reads `height`, `elevation` and `_nearZ`/`_farZ` from the live
-    `projectedCamera` (`tests/map-transform-compat.test.ts`). Without it deck.gl
-    overlays throw every frame once terrain is on.
+    `projectedCamera`, and re-exposes `map.painter.transform` delegating to
+    `map.transform` for `@dvt3d/maplibre-three-plugin` (used by
+    `maplibre-gl-splat`, which reads `painter.transform.fov` and camera fields
+    in `MapScene` / `CameraSync`) (`tests/map-transform-compat.test.ts` and
+    `tests/upstream-contracts.test.ts`). Without it deck.gl overlays throw once
+    terrain is on and Gaussian Splatting fails to open.
   - `cameraAltitudeFromProjectedCamera` (same file) mirrors MapLibre's
     `getCameraAltitude` for the Eye alt readout; its test compares it with the
     installed engine's own camera math on Mercator and globe cameras.
@@ -200,7 +204,7 @@ together.
 
 ### `mapbox-gl`
 
-Mapbox is pinned to an exact version (3.35.2, checked against Mapbox Standard
+Mapbox is pinned to an exact version (3.36.0, checked against Mapbox Standard
 with a valid access token). Keep the npm version, CDN version, and integrity
 hashes together, and repeat the `e2e/mapbox-*.spec.ts` run with `MAPBOX_TOKEN`
 set before taking the next upgrade.
@@ -599,6 +603,34 @@ only for a restore out of sight. The compiler checks all of it;
 `tests/splatting-restore.test.ts` drives a fake with that API. After a bump,
 load a splat, save and reopen the project, and check it comes back in place.
 
+Because `maplibre-gl-splat`'s `sampleData` dropdown only writes the URL input,
+`bindSamplePresetSync` / `applySplattingSamplePlacement` in `splatting.ts`
+listens (capture phase) on the control container for clicks on
+`.splat-sample-option` buttons, looks up the preset by `option.title`, and
+populates the `Lng`/`Lat`/`Alt` (`placeholder`), `X`/`Y`/`Z` (`span` label),
+and `Scale` numeric inputs via `input` events. `tests/upstream-contracts.test.ts`
+checks those selectors and listeners against the published bundle; if a bump
+adds native per-sample placement to `sampleData`, drop the DOM sync.
+
+### `maplibre-gl-geo-editor` — edit mode names
+
+`GEO_EDITOR_OPTIONS.editModes` in
+`packages/plugins/src/plugins/maplibre-geo-editor.ts` lists the toolbar's edit
+tools by the package's mode names, including `delete_ring` (Delete Ring, #3756,
+added in 0.12.0). The control skips a name it does not know, so a bump that
+renames or drops a mode just loses that button with no error.
+`tests/upstream-contracts.test.ts` checks the published bundle for
+`delete_ring`. If it fails, find the mode's new name in the package's
+`EditMode` type and update both the list and that test's pattern, or drop
+both if upstream removed the mode.
+
+The package declares a Geoman peer range (`>=0.9.1 <0.10.0` through 0.12.0)
+that excludes the Geoman 0.10 this repo installs, so a fresh `npm install` of
+a new version stops on ERESOLVE. Until upstream widens the range, take the new
+entry's `version`, `resolved`, `integrity`, `dependencies` and
+`peerDependencies` from `npm view maplibre-gl-geo-editor@<version> --json`,
+edit them into `package-lock.json`, and check with `npm ci`.
+
 ### `@geoman-io/maplibre-geoman-free` (`packages/plugins/package.json`) — change-mode and shape-marker internals
 
 Geoman's change mode removes a vertex on right-click, but only for LineString,
@@ -818,7 +850,11 @@ change here. On a bump of any of the three packages, run
 `tests/datum-shift.test.ts`; it checks the British National Grid against a
 PROJ-computed point. Every entry in the table was checked against PROJ's best
 transformation for that code (within 2 m; 15 m for the NAD27 mean). Re-check
-any entry you add the same way.
+any entry you add the same way. S-JTSK (EPSG:4156, 5514) spans Czechia and
+Slovakia, which have different 1 m operations, and a proj4 definition holds one
+shift: it uses Czechia's EPSG:5239, which is within 3 m of Slovakia's EPSG:4836
+at the Slovak points checked (Bratislava, Zilina, Kosice, Humenne; the test
+asserts Kosice).
 
 One definition is replaced whole, not only shifted: EPSG:31300 (Belge Lambert
 72) uses Lambert Conic Conformal (2SP Belgium), which proj4 lacks and the tables
